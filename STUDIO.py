@@ -24,6 +24,7 @@ EDITORS = [
 ]
 
 mimetypes.add_type('application/wasm', '.wasm')
+mimetypes.add_type('application/x-gzip', '.part-aa')
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('font/ttf', '.ttf')
 mimetypes.add_type('font/otf', '.otf')
@@ -48,12 +49,21 @@ def check_editors():
     ok = True
     for label, folder, upstream in EDITORS:
         index = ROOT / 'editors' / folder / 'index.html'
-        if index.is_file():
+        expected = {
+            'binturong': [('photocraft-web-boot-f1b57f4718fcff8_bg.wasm', 102668), ('app/photocraft-web-caa57f60c12c8283.part-aa', 16048067)],
+            'tandikan': [('vectorcraft-web-1cfac5617b545de5_bg.wasm', 89278894)],
+            'pawikan': [('pdfcraft-web-dbf16682ba914f2f_bg.wasm', 60639389)],
+        }[folder]
+        missing = [name for name, size in expected
+                   if not (index.parent / name).is_file() or (index.parent / name).stat().st_size != size]
+        if index.is_file() and not missing:
             print(f'  [READY] {label:9s} -> /editors/{folder}/  (upstream: {upstream})')
         else:
             ok = False
-            print(f'  [MISSING] {label}: editors/{folder}/index.html not found. '
+            print(f'  [MISSING] {label}: editor files incomplete. '
                   'Re-pull this repository (the editor builds are committed).')
+            for name in missing:
+                print(f'    Missing or incorrect size: {name}')
     return ok
 
 
@@ -72,8 +82,10 @@ def start_server():
 def main():
     print('\nBANKA STUDIO - LOCAL EDITOR SERVER')
     print('One origin serves the launcher and all three editors.\n')
-    check_editors()
-    start_server()
+    if not check_editors():
+        sys.exit(1)
+    if not start_server():
+        sys.exit(1)
     url = f'http://127.0.0.1:{PORT}/'
     print(f'\nOpening {url} ...')
     webbrowser.open(url)
